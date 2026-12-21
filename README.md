@@ -43,7 +43,7 @@ rsync -av --delete dist/ user@server:/var/www/nadal2026.fr3nd.net/
 ```
 
 Paths are relative, so it also works from a sub-folder. Every push to `main` is also deployed to GitHub Pages
-by `.github/workflows/pages.yml`: https://fr3nd.github.io/nadal2026/
+by `.github/workflows/pages.yml`: https://nadal2026.fr3nd.net/
 
 ## Tweak the game
 
