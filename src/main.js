@@ -3,11 +3,12 @@ import { Renderer } from './render.js';
 import { AudioEngine, BASE_BPM, SUPER_BPM } from './audio.js';
 import { createUI } from './ui.js';
 import { setupInput } from './input.js';
-import { initLang, t, onLangChange } from './i18n.js';
+import { initLang, t, onLangChange, getLang } from './i18n.js';
 import { store } from './storage.js';
 import { CONFIG } from './config.js';
 import { readDebug } from './debug.js';
 import * as scores from './scores.js';
+import { stats, durationBucket } from './stats.js';
 
 initLang();
 
@@ -15,6 +16,8 @@ initLang();
 // nothing is saved or sent: no best score, no shared table.
 const debug = readDebug(location.search, location.hostname);
 const debugOn = debug.on;
+if (debugOn) stats.disable();
+let runsThisVisit = 0;
 
 const canvas = document.getElementById('game');
 const game = new Game();
@@ -55,7 +58,7 @@ function layout() {
   renderer.resize(geo);
   game.setGeometry(geo);
 }
-onLangChange(() => requestAnimationFrame(layout)); // button text changes size with the language
+onLangChange(() => { stats.event('UI', 'Language', getLang()); requestAnimationFrame(layout); }); // button text changes size with the language
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
@@ -64,7 +67,7 @@ window.addEventListener('resize', () => {
 
 // ---- game events -----------------------------------------------------------
 game.on('gift', () => audio.sfx('gift'));
-game.on('star', () => { audio.sfx('star'); audio.setStarMusic(true); }); // energetic music while invincible
+game.on('star', () => { stats.event('Game', 'Star'); audio.sfx('star'); audio.setStarMusic(true); }); // energetic music while invincible
 game.on('starend', () => audio.setStarMusic(false));
 game.on('hit', () => {
   audio.stopMusic(); // the music cuts off immediately...
@@ -73,6 +76,7 @@ game.on('hit', () => {
 });
 game.on('smash', () => audio.sfx('smash'));
 game.on('superspeed', () => {
+  stats.event('Game', 'Super Speed');
   ui.banner(t('superSpeed'));
   audio.sfx('superspeed');
   audio.setTempo(SUPER_BPM); // the music speeds up
@@ -80,6 +84,10 @@ game.on('superspeed', () => {
 game.on('milestone', () => { ui.toast(t('hoho')); audio.sfx('hoho'); });
 game.on('gameover', () => {
   const score = game.score();
+  const secs = game.time;
+  stats.event('Game', 'Over', durationBucket(secs), secs); // value = seconds played
+  stats.event('Game', 'Meters', durationBucket(secs), game.meters());
+  stats.event('Game', 'Gifts', durationBucket(secs), game.gifts);
   const record = score > best && !debugOn;
   if (record) { best = score; store.set('best', best); }
   ui.showOver({ gifts: game.gifts, meters: game.meters(), score, best, record });
@@ -89,6 +97,7 @@ game.on('gameover', () => {
 
 // ---- shared high scores ----------------------------------------------------
 ui.onSaveName = async (name) => {
+  stats.event('Game', 'Saved score'); // never the name itself
   store.set('name', name);
   ui.setSaving();
   const r = await scores.submit(name, game.gifts, game.meters());
@@ -102,6 +111,7 @@ ui.onBoardButton = () => {
   else start();
 };
 ui.onRecords = async (from) => {
+  stats.event('UI', 'Open high scores', from);
   const buttonKey = from === 'title' ? 'back' : 'retry';
   ui.showBoard({ top: [], buttonKey, messageKey: 'loading' });
   const top = await scores.getTop();
@@ -110,6 +120,7 @@ ui.onRecords = async (from) => {
 };
 
 function start() {
+  stats.event('Game', 'Start', runsThisVisit++ === 0 ? 'first' : 'again', runsThisVisit);
   audio.unlock();
   if (!debugOn) scores.startRun(); // background: gets this run's token and the current table
   audio.setTempo(BASE_BPM);
