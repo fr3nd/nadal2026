@@ -4,7 +4,7 @@ Christmas 2026 card: a small pixel-art game (in a Zelda: The Minish Cap-like sty
 switching between 3 lanes to collect gifts and dodge trees, snowmen and rocks. One hit and the run is over,
 unless Kai grabs a star (6 seconds of invincibility).
 Plays on phones (one hand, swipe or on-screen buttons) and on desktop (arrow keys or A / D).
-English and Catalan. No ads, no tracking, no accounts.
+English and Catalan. No ads, no accounts. Page views are counted with a self-hosted Matomo (only on the published site, not on localhost).
 
 ## Run locally
 
